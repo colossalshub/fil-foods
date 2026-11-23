@@ -82,7 +82,7 @@ function ChoiceRow({ title, options, value, onChange, photoName }: {
 
 export default function BuildMealCustomizeScreen({ route, navigation }: {
   route: { params?: { todayMealId?: string; slot?: DaySlot; meatProtein?: string; cookingStyle?: string } };
-  navigation: { goBack: () => void; navigate: (name: string, params?: object) => void };
+  navigation: { goBack: () => void; navigate: (name: string, params?: object, options?: { merge?: boolean }) => void };
 }) {
   const todayMeal = todayMealById(route.params?.todayMealId || '');
   const slot = route.params?.slot || todayMeal?.slot || 'Lunch';
@@ -196,20 +196,12 @@ export default function BuildMealCustomizeScreen({ route, navigation }: {
 
   const onSave = () => {
     if (!saveMeal()) return;
-    navigation.navigate({
-      name: 'MealsList',
-      params: { advanceFromSlot: slot },
-      merge: true,
-    } as never);
+    navigation.navigate('MealsList', { advanceFromSlot: slot }, { merge: true });
   };
 
   const onCheckout = () => {
     if (!saveMeal()) return;
-    navigation.navigate({
-      name: 'MealsList',
-      params: { openSummary: true },
-      merge: true,
-    } as never);
+    navigation.navigate('MealsList', { openSummary: true }, { merge: true });
   };
 
   return (

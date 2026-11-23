@@ -21,6 +21,7 @@ export const COPY = {
   notAuthorized: 'Account not authorized',
   noSession: 'No session has been created.',
   wrongPanelHint: 'Use the role that matches this email (see Select Your Role).',
+  selectYourRole: 'Select Your Role',
   loggedIn: 'Logged in successfully',
   logoutTitle: 'Log out of F.I.L. Foods?',
   stay: 'Stay logged in',

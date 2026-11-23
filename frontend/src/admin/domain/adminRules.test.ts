@@ -10,6 +10,7 @@ import {
   expireReset,
   getAdminDb,
   isAuditIntact,
+  authorizePanel,
   loginAdmin,
   loginWithGoogle,
   noticesFor,
@@ -49,8 +50,9 @@ test('money format and dietitian panel title', () => {
   assert.equal(adminView().menu.length, 24);
   const metrics = adminView().metrics;
   // Demo data: 10 orders for 8 customers; unpaid (#00350, #00356) and cancelled (#00347) are not sales.
+  // Paid stages: 99 + 180 + 140 + 130 + 300 + 95 + 110.
   assert.equal(metrics.totalOrders, 10);
-  assert.equal(metrics.totalSales, 949);
+  assert.equal(metrics.totalSales, 1054);
   assert.equal(metrics.totalCustomers, 8);
 });
 
@@ -101,6 +103,14 @@ test('login rules, salted hashes, and google sign-in', () => {
 
   const signedIn = loginAdmin('admin@filfoods.ph', DEMO_PASSWORD);
   assert.equal(signedIn.ok, true);
+
+  const delivery = loginAdmin('ana.reyes@filfoods.ph', DEMO_PASSWORD);
+  assert.equal(delivery.ok, true);
+  if (delivery.ok) {
+    const kitchenPanel = authorizePanel(delivery.account, 'kitchen');
+    assert.equal(kitchenPanel.ok, false);
+    if (!kitchenPanel.ok) assert.match(kitchenPanel.detail, /Delivery/);
+  }
 
   const before = getAdminDb().staff.length;
   const denied = loginWithGoogle('guest.user@gmail.com', 'admin');

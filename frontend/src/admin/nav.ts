@@ -57,8 +57,23 @@ export function tabBarStyle(insets: EdgeInsets, colors: Palette) {
   };
 }
 
+const STAFF_ROLES = ['admin', 'dietitian', 'kitchen', 'delivery'] as const;
+
+export function isStaffRole(value: string | null | undefined): value is (typeof STAFF_ROLES)[number] {
+  return !!value && (STAFF_ROLES as readonly string[]).includes(value);
+}
+
 /** Where each role lands after sign-in: Admin has its own tabs; the other roles share RoleApp. */
 export function homeRouteFor(role: string) {
   if (role === 'admin') return 'AdminApp';
   return 'RoleApp';
+}
+
+/**
+ * A sign-in opens that role's home only when the account matches the panel that was chosen.
+ * Kitchen + a Delivery email (or any other mismatch) goes back to Select Your Role, never Admin.
+ */
+export function loginDestination(panel: string | null | undefined, accountRole: string) {
+  if (!isStaffRole(panel) || panel !== accountRole) return 'RoleSelect';
+  return homeRouteFor(accountRole);
 }

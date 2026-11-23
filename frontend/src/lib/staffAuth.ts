@@ -1,4 +1,4 @@
-import { ensureSession, isSupabaseConfigured, rememberSession, requireSupabase } from './supabaseClient.js';
+import { ensureSession, forgetSession, isSupabaseConfigured, rememberSession, requireSupabase } from './supabaseClient.js';
 import { fetchOwnStaffProfile, staffRoleFromDb } from './staffBackend.js';
 import type { StaffPublic, StaffRole } from '../admin/types';
 
@@ -30,6 +30,9 @@ export type StaffSignIn =
 export async function signInStaffToSupabase(email: string, password: string): Promise<StaffSignIn> {
   if (!isSupabaseConfigured) return { ok: true, skipped: true };
   const client = requireSupabase();
+  // A leftover session (often Admin) must not stay signed in for this attempt.
+  await signOutStaffFromSupabase();
+  await forgetSession();
   let data;
   try {
     const result = await client.auth.signInWithPassword({ email: email.trim(), password });

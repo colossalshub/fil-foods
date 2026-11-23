@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/StaffText.js';
 import { Ionicons } from '@expo/vector-icons';
+import { CommonActions } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COPY, DEMO_PASSWORD, demoEmail, panelTitle } from '../copy.js';
 import {
@@ -16,11 +17,12 @@ import {
   syncStaffData,
   tokenStatus,
 } from '../data/store.js';
-import { signInStaffToSupabase } from '../../lib/staffAuth.js';
+import { signInStaffToSupabase, signOutStaffFromSupabase } from '../../lib/staffAuth.js';
+import { forgetSession } from '../../lib/supabaseClient.js';
 import { sendStaffPasswordReset } from '../../lib/staffBackend.js';
 import { isSupabaseConfigured } from '../../lib/supabaseClient.js';
 import { useAdmin } from '../context.js';
-import { homeRouteFor, type ScreenProps } from '../nav.js';
+import { isStaffRole, loginDestination, type ScreenProps } from '../nav.js';
 import type { StaffPublic, StaffRole } from '../types';
 import {
   AdminField,
@@ -90,7 +92,11 @@ export function RoleSelectScreen({ navigation }: ScreenProps) {
                 accessibilityState={{ selected }}
                 onPress={() => {
                   setHighlighted(role.id);
-                  navigation.navigate('StaffLogin', { role: role.id });
+                  navigation.dispatch(CommonActions.navigate({
+                    name: 'StaffLogin',
+                    params: { role: role.id },
+                    merge: false,
+                  }));
                 }}
                 style={[
                   styles.roleCard,
@@ -116,7 +122,8 @@ export function RoleSelectScreen({ navigation }: ScreenProps) {
 }
 
 export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: StaffRole }>) {
-  const role = route.params?.role ?? 'admin';
+  const requested = route.params?.role;
+  const role: StaffRole | null = isStaffRole(requested) ? requested : null;
   const { signIn, showFlash, setHighlighted, colors } = useAdmin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -126,13 +133,39 @@ export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: Sta
   const [formError, setFormError] = useState<string | null>(null);
   const [googleOpen, setGoogleOpen] = useState(false);
   const [offline, setOffline] = useState(!isAdminOnline());
-  const [authError, setAuthError] = useState<{ title: string; detail: string } | null>(null);
+  const [authError, setAuthError] = useState<{ title: string; detail: string; returnToRoles?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const finish = async (account: StaffPublic, backend: boolean) => {
-    const gate = authorizePanel(account, role);
-    if (!gate.ok) {
-      setAuthError({ title: gate.title, detail: gate.detail });
+  useEffect(() => {
+    if (role) return;
+    navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
+  }, [navigation, role]);
+
+  const dropBackendSession = async (backend: boolean) => {
+    if (!backend) return;
+    await signOutStaffFromSupabase();
+    await forgetSession();
+  };
+
+  const finish = async (account: StaffPublic, backend: boolean, signedInAs = email) => {
+    if (!role) {
+      await dropBackendSession(backend);
+      navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
+      return;
+    }
+    // A live sign-in already belongs to the password just accepted. Sample data still has to match the address used.
+    const sameEmail = backend || account.email.trim().toLowerCase() === signedInAs.trim().toLowerCase();
+    const gate = sameEmail
+      ? authorizePanel(account, role)
+      : { ok: false as const, title: COPY.notAuthorized, detail: COPY.wrongPanelHint };
+    const destination = gate.ok ? loginDestination(role, account.role) : 'RoleSelect';
+    if (!gate.ok || destination === 'RoleSelect') {
+      await dropBackendSession(backend);
+      setAuthError({
+        title: gate.ok ? COPY.notAuthorized : gate.title,
+        detail: gate.ok ? COPY.wrongPanelHint : gate.detail,
+        returnToRoles: true,
+      });
       return;
     }
     await signIn(account, remember, backend);
@@ -143,7 +176,7 @@ export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: Sta
     } else {
       showFlash(COPY.loggedIn);
     }
-    navigation.reset({ index: 0, routes: [{ name: homeRouteFor(account.role) }] });
+    navigation.reset({ index: 0, routes: [{ name: destination }] });
   };
 
   const onLogin = async () => {
@@ -186,6 +219,7 @@ export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: Sta
 
   const onGoogle = async (address: string) => {
     setGoogleOpen(false);
+    if (!role) return;
     if (isSupabaseConfigured) {
       // Staff Google sign-in only exists in the offline demo; never open sample data on a live project.
       setFormError(COPY.googleStaffUnavailable);
@@ -196,8 +230,16 @@ export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: Sta
       setAuthError({ title: result.title, detail: result.detail });
       return;
     }
-    await finish(result.account, false);
+    await finish(result.account, false, address);
   };
+
+  if (!role) {
+    return (
+      <PhoneFrame>
+        <SafeAreaView style={styles.flex} edges={['top', 'bottom']} />
+      </PhoneFrame>
+    );
+  }
 
   return (
     <PhoneFrame>
@@ -278,14 +320,21 @@ export function StaffLoginScreen({ navigation, route }: ScreenProps<{ role?: Sta
         visible={!!authError}
         title={authError?.title ?? ''}
         body={authError?.detail}
-        confirmLabel="Back to login"
-        onConfirm={() => setAuthError(null)}
+        confirmLabel={authError?.returnToRoles ? COPY.selectYourRole : 'Back to login'}
+        onConfirm={() => {
+          const backToRoles = authError?.returnToRoles;
+          setAuthError(null);
+          if (!backToRoles) return;
+          if (role) setHighlighted(role);
+          navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
+        }}
       />
     </PhoneFrame>
   );
 }
 
-export function ForgotPasswordScreen({ navigation }: ScreenProps) {
+export function ForgotPasswordScreen({ navigation, route }: ScreenProps<{ role?: StaffRole }>) {
+  const role = isStaffRole(route.params?.role) ? route.params.role : undefined;
   const { colors } = useAdmin();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -299,7 +348,7 @@ export function ForgotPasswordScreen({ navigation }: ScreenProps) {
       // Supabase sends the real reset email; the reply stays neutral either way.
       await sendStaffPasswordReset(email);
     }
-    navigation.navigate('CheckEmail', { email: email.trim(), sent: isSupabaseConfigured });
+    navigation.navigate('CheckEmail', { email: email.trim(), sent: isSupabaseConfigured, role });
   };
   return (
     <PhoneFrame>
@@ -318,10 +367,11 @@ export function ForgotPasswordScreen({ navigation }: ScreenProps) {
   );
 }
 
-export function CheckEmailScreen({ navigation, route }: ScreenProps<{ email?: string; sent?: boolean }>) {
+export function CheckEmailScreen({ navigation, route }: ScreenProps<{ email?: string; sent?: boolean; role?: StaffRole }>) {
   const { colors } = useAdmin();
   const email = route.params?.email ?? '';
   const live = !!route.params?.sent;
+  const role = isStaffRole(route.params?.role) ? route.params.role : undefined;
   return (
     <PhoneFrame>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
@@ -332,7 +382,7 @@ export function CheckEmailScreen({ navigation, route }: ScreenProps<{ email?: st
             <>
               <PrimaryButton
                 title="Open reset link"
-                onPress={() => navigation.navigate('ResetPassword', { token: peekResetToken(email) ?? 'missing', email })}
+                onPress={() => navigation.navigate('ResetPassword', { token: peekResetToken(email) ?? 'missing', email, role })}
               />
               <View style={{ height: 12 }} />
             </>
@@ -344,9 +394,10 @@ export function CheckEmailScreen({ navigation, route }: ScreenProps<{ email?: st
   );
 }
 
-export function ResetPasswordScreen({ navigation, route }: ScreenProps<{ token?: string; email?: string }>) {
+export function ResetPasswordScreen({ navigation, route }: ScreenProps<{ token?: string; email?: string; role?: StaffRole }>) {
   const { colors } = useAdmin();
   const token = route.params?.token ?? '';
+  const role = isStaffRole(route.params?.role) ? route.params.role : undefined;
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -370,7 +421,12 @@ export function ResetPasswordScreen({ navigation, route }: ScreenProps<{ token?:
         <View style={styles.pad}>
           <Text style={[styles.roleTitle, { color: colors.text }]}>{done ? COPY.passwordUpdated : 'New password'}</Text>
           {done ? (
-            <PrimaryButton title="Back to login" onPress={() => navigation.navigate('StaffLogin', { role: 'admin' })} />
+            <PrimaryButton
+              title="Back to login"
+              onPress={() => (role
+                ? navigation.navigate('StaffLogin', { role })
+                : navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] }))}
+            />
           ) : (
             <>
               <PasswordField value={next} onChangeText={setNext} placeholder="New password" />
@@ -402,7 +458,7 @@ export function SignInRequiredScreen({ navigation }: ScreenProps) {
       <SafeAreaView style={[styles.flex, styles.center]} edges={['top', 'bottom']}>
         <Text style={[styles.roleTitle, { color: colors.text }]}>{COPY.signInRequired}</Text>
         <View style={styles.narrow}>
-          <PrimaryButton title={COPY.goToLogin} onPress={() => navigation.navigate('StaffLogin', { role: 'admin' })} />
+          <PrimaryButton title={COPY.goToLogin} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] })} />
         </View>
       </SafeAreaView>
     </PhoneFrame>

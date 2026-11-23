@@ -145,9 +145,16 @@ test('nutrition tiles: goals map to levels; nothing saved reads Not supplied', (
 });
 
 test('each role lands on its own home after sign-in (DIT-05, KIT-10, DEL-10)', async () => {
-  const { homeRouteFor } = await import('../nav.js');
+  const { homeRouteFor, loginDestination } = await import('../nav.js');
   assert.equal(homeRouteFor('admin'), 'AdminApp');
   assert.equal(homeRouteFor('dietitian'), 'RoleApp');
   assert.equal(homeRouteFor('kitchen'), 'RoleApp');
   assert.equal(homeRouteFor('delivery'), 'RoleApp');
+  assert.equal(loginDestination('kitchen', 'kitchen'), 'RoleApp');
+  assert.equal(loginDestination('admin', 'admin'), 'AdminApp');
+  // Kitchen panel + a Delivery email returns to Select Your Role, not the Admin panel.
+  assert.equal(loginDestination('kitchen', 'delivery'), 'RoleSelect');
+  assert.equal(loginDestination('kitchen', 'admin'), 'RoleSelect');
+  assert.equal(loginDestination('delivery', 'admin'), 'RoleSelect');
+  assert.equal(loginDestination(undefined, 'admin'), 'RoleSelect');
 });
