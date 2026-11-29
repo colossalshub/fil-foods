@@ -122,6 +122,12 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1
 select pg_temp.check(jsonb_array_length(public.staff_order_detail(:'done_order') -> 'dietary' -> 'conditions') > 0, 'the Dietitian still sees health conditions');
 commit;
 
+-- Audit rows cannot be rewritten, including by the table owner.
+select public.append_audit_event('checklist.probe', '{"n":1}'::jsonb);
+select pg_temp.expect_error($$update public.audit_events set event_type = 'tampered' where event_type = 'checklist.probe'$$, 'audit_append_only');
+select pg_temp.expect_error($$delete from public.audit_events where event_type = 'checklist.probe'$$, 'audit_append_only');
+select pg_temp.check((select count(*) from public.audit_events where event_type = 'checklist.probe') = 1, 'a refused update leaves the audit row in place');
+
 -- Every SECURITY DEFINER function pins search_path --------------------------------------------
 select pg_temp.check(not exists (
   select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
