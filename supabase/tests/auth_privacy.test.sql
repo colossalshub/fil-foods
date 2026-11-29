@@ -127,6 +127,7 @@ select public.append_audit_event('checklist.probe', '{"n":1}'::jsonb);
 select pg_temp.expect_error($$update public.audit_events set event_type = 'tampered' where event_type = 'checklist.probe'$$, 'audit_append_only');
 select pg_temp.expect_error($$delete from public.audit_events where event_type = 'checklist.probe'$$, 'audit_append_only');
 select pg_temp.check((select count(*) from public.audit_events where event_type = 'checklist.probe') = 1, 'a refused update leaves the audit row in place');
+select pg_temp.check((select bool_and(valid) from public.verify_audit_chain()), 'every audit row still verifies, including across any id gap');
 
 -- Every SECURITY DEFINER function pins search_path --------------------------------------------
 select pg_temp.check(not exists (
