@@ -86,7 +86,7 @@ Six algorithms. Search and meal-planning each have a simple baseline and the one
 | 2 | Levenshtein distance | Fewest inserts, deletes, and replacements between two words | `stringMatch.ts` — `levenshtein` | Tests and the notebook only | Baseline |
 | 3 | Optimal String Alignment (OSA) | Levenshtein, plus a swap of two neighbouring letters counts as one edit (`chikcen` → `chicken` = 1) | `stringMatch.ts` — `osaDistance`, `fuzzyWordMatch`, `bestWordMatch` | Meals search, Help → FAQ, Orders search, Admin → Orders | **Used** (typo tier) |
 | 4 | Greedy equal-share selection | Splits the daily targets equally and picks, per slot, the meal closest to that share | `frontend/src/user/services/nutritionService.ts` — `greedyEqualShareSelection` | Tests and the notebook only | Baseline |
-| 5 | Exhaustive search | Tries every one-meal-per-slot combination and keeps the best one inside the calorie and fat ceilings | `nutritionService.ts` — `solveNutritionPlan` | `NutritionDayPanel` (“Suggest a day of meals”). That panel is not mounted on a screen right now, so the solver is covered by tests | **Used** by the panel |
+| 5 | Exhaustive search | Tries every one-meal-per-slot combination and keeps the best one inside the calorie and fat ceilings | `nutritionService.ts` — `solveNutritionPlan` | Menu → “Daily nutrition targets” → “Suggest a day of meals” | **Used** |
 | 6 | Dijkstra’s shortest path | Shortest path on a 6-stop sample graph (weights are kilometres, all positive) | `frontend/src/lib/algorithms/routeGraph.ts` — `shortestPath` | Delivery order brief: Hub → the recipient’s stop, with the kilometres | **Used** on that screen. It is a fixed sample graph, not a live map |
 
 Shared search rules: text is lowercased, accents and extra spaces are removed, exact hits come before typo hits. Typo budget: 0 mistakes for 1–2 letters, 1 for 3–5, 2 for 6+. Meal search uses its own budget (1, or 2 for words of 5+ letters). Order references and tracking numbers are never spelling-corrected.
@@ -146,7 +146,7 @@ Relish (Group 4)
 
 - SMS codes need an SMS provider. Email confirmation is the live verification path.
 - Google sign-in needs the Google provider and redirect URLs configured in Supabase. Steps are in [`supabase/README.md`](supabase/README.md).
-- “Suggest a day of meals” is implemented and tested, and it is not on a screen.
+- “Suggest a day of meals” is on the Menu, under the meal list. It starts collapsed.
 - GCash, Maya, and a full payment-status flow (including the cash-on-delivery exception for Kitchen) are not finished.
 - Sodium is not yet calculated from each ingredient against the recipient’s limit. The delivery brief uses a sample check.
 - A live two-account test of the row-level policies is still the proof that one customer cannot read another customer’s rows.

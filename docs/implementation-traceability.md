@@ -198,7 +198,7 @@ Changes made to follow USR-01–USR-50 more closely:
 | USR-28, USR-37 | "Search meals" on the Meal tab opens the Menu with OSA fuzzy search. |
 | USR-46 | Recipient-named allergen warnings on each meal card. |
 
-Not added: the "Suggest a day of meals" solver panel. No story asks for calorie/protein/fat targets or a suggested day; USR-13 only asks for nutritional preferences that filter the menu. `solveNutritionPlan` stays in the code and docs but is not mounted.
+Mounted for the algorithms demonstration, not as a user story: the Menu shows "Daily nutrition targets" collapsed under the meal list, and "Suggest a day of meals" calls `solveNutritionPlan`. No story asks for calorie, protein, or fat targets or a suggested day. USR-13 only asks for nutritional preferences that filter the menu. The panel does not add the suggested meals to the cart.
 
 ### Inconsistencies in the source documents (for the group to decide)
 

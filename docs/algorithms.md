@@ -146,7 +146,7 @@ If no combination fits, the solver returns the closest one and says so. It never
 
 **Cost:** O(n₁·n₂·…·nₛ) combinations, i.e. O(kˢ) for k meals per slot and s slots. 20 meals per slot and 3 slots is 8,000 combinations: fine. The cost grows very fast with more slots.
 
-**In the app:** `solveNutritionPlan`, called by `NutritionDayPanel` ("Daily nutrition targets" → "Suggest a day of meals"). No screen currently renders that panel, so the solver is covered by tests but not reachable in the UI.
+**In the app:** `solveNutritionPlan`, called by `NutritionDayPanel` ("Daily nutrition targets" → "Suggest a day of meals"). The Menu mounts that panel, collapsed, under the meal list.
 
 ---
 

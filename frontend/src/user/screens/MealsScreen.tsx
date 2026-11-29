@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import BackHeader from '../components/BackHeader';
 import AppPageShell from '../components/AppPageShell';
 import AppInput from '../components/AppInput';
+import NutritionDayPanel from '../components/NutritionDayPanel';
 import Checkbox from '../components/Checkbox';
 import {
   MENU_SLOT_SUBTITLE,
@@ -24,6 +25,7 @@ import {
 import {
   mealMatchesNutritionalPreferences,
   nutritionIdsFromProfile,
+  saveNutritionalPreference,
   sortMealsForProfile,
 } from '../services/profileService';
 import type { Meal } from '../types';
@@ -148,6 +150,7 @@ export default function MealsScreen({ navigation }: {
   };
 
   const forWhom = mealsForLabel(user?.accountFor, recipientDisplayName(user?.mealRecipient));
+  const userId = user?.id;
 
   return (
     <AppPageShell edges={['top']} contentStyle={styles.screen}>
@@ -231,6 +234,20 @@ export default function MealsScreen({ navigation }: {
             </View>
           </View>
         ))}
+
+        <View style={styles.dayPlan}>
+          <NutritionDayPanel
+            profile={profile}
+            targets={profile?.nutritionTargets}
+            onSaveTargets={(targets) => {
+              if (!userId) return;
+              saveNutritionalPreference(userId, nutritionIdsFromProfile(profile), {
+                ...targets,
+                sodium: profile?.nutritionTargets?.sodium,
+              });
+            }}
+          />
+        </View>
       </ScrollView>
     </AppPageShell>
   );
@@ -256,6 +273,7 @@ const styles = StyleSheet.create({
   slotOff: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
   slotLabel: { fontFamily: fonts.bold, fontSize: font.body, color: colors.text },
   slotLabelOn: { color: colors.white },
+  dayPlan: { marginTop: spacing.xl },
   sectionBlock: { marginTop: spacing.lg },
   sectionTitle: {
     ...type.sectionTitle,
